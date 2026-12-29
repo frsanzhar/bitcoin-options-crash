@@ -2,6 +2,10 @@
 
 *An intraday event study of Deribit options, 10–11 October 2025*
 
+**[Live demo · Replay the Bitcoin options sell-off](https://frsanzhar.github.io/bitcoin-options-crash/)**
+
+The replay opens at the index low. Choose **Start** and **Play** to follow all 72 intervals, or use the slider to compare expiries at a particular time.
+
 When Bitcoin fell on 10 October, the holder of an option expiring the next morning had only a few hours left for the price to recover. A December contract covered another eleven weeks of uncertainty. If traders revised their assessment of just the next few hours, how differently would the two contracts reprice?
 
 [Block Scholes’ account of the sell-off](https://insights.deribit.com/industry/crypto-derivatives-analytics-report-week-42-2025/) describes a shift towards puts. This study asks two more specific questions. How much did implied volatility rise at each expiry **during the same interval**? Within each expiry, did out-of-the-money puts reprice more than calls at comparable distances from the index?
@@ -117,11 +121,11 @@ python3 -m unittest -v
 python3 study.py
 ```
 
-Open `results/replay.html` in a browser. The player opens at the low. Choose **Start** and **Play** to follow all 72 intervals, or use the slider to inspect a particular close. Switch between **Trade IV**, **IV change** and **Variance change** to compare the three interpretations. The charts reveal observations up to the selected close. The axes and the shortcut to the low use the full episode, so this is a retrospective replay.
+Open `results/replay.html` in a browser to view the replay locally. Switch between **Trade IV**, **IV change** and **Variance change** to compare the three interpretations. The charts reveal observations up to the selected close. The axes and the shortcut to the low use the full episode, so this is a retrospective replay.
 
 The first run downloads the archive from `history.deribit.com`. [fetch.py](fetch.py) requests ascending pages of up to 1,000 trades and rereads the final millisecond of a partial page to preserve simultaneous executions. It checks trade identifiers, timestamp ordering and the SHA-256 digest of the normalised CSV. Two independent downloads produced the same digest. Later runs use the local cache without network access. Running `python3 fetch.py` explicitly repeats the download. If the archive changes or becomes unavailable, the program stops instead of silently changing the sample.
 
-[study.py](study.py) writes the browser replay from [player.html](player.html) and three CSV files. The trade cache and generated files stay local. A fresh checkout requires access to the historical endpoint.
+[study.py](study.py) writes the browser replay from [player.html](player.html) and three CSV files. GitHub Pages serves the replay and its three aggregate tables from the `gh-pages` branch. The raw trade archive stays local. Viewing the demo requires no setup. Rebuilding it from a fresh checkout requires access to the historical endpoint.
 
 | Local file | Contents |
 | --- | --- |
