@@ -1,6 +1,7 @@
 """Reconstruct the 10 October sell-off from transaction IVs. All clocks are UTC."""
 import csv
 import gzip
+import json
 import math
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -141,6 +142,12 @@ def write_csv(name, rows):
             writer.writerow({k: round(v, 6) if isinstance(v, float) else v for k, v in row.items()})
 
 
+def render(frame):
+    template = (HERE / "player.html").read_text()
+    data = json.dumps(frame, allow_nan=False, separators=(",", ":"))
+    (RESULTS / "replay.html").write_text(template.replace("/*DATA*/[]", data))
+
+
 def main():
     if not TAPE.exists():
         download()
@@ -157,6 +164,7 @@ def main():
                            ("by_contract", dict(equal_contracts=True))]:
         summary.extend(summarize(list(panel(rows, **options)), label))
     write_csv("summary.csv", summary)
+    render(frame)
     print(f"{len(rows):,} trades, {len(frame)} cells. See {RESULTS}")
 
 

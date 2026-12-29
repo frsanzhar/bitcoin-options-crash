@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitcoin options · October 2025 replay</title>
+<style>
+:root {color-scheme:light;--ink:#142e3b;--muted:#526674;--border:#d0d9d9;--teal:#006d68}
+* {box-sizing:border-box}
+body {margin:0;background:#f6f6f0;color:var(--ink);font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main {max-width:1160px;margin:auto;padding:32px 28px}
+header,.line,nav,.buttons,footer {display:flex;align-items:center;justify-content:space-between;gap:12px}
+small,footer,p {color:var(--muted);font-size:13px;line-height:1.6}
+.kicker {color:var(--teal);font: bold 12px ui-monospace,monospace;letter-spacing:1.4px}
+h1 {font:normal clamp(34px,4vw,52px)/1.1 Georgia,serif;letter-spacing:-1.4px;margin:8px 0 4px}
+h2 {font-size:17px;margin:0}
+time {font:600 18px ui-monospace,monospace}
+nav {flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--border);margin:22px 0}
+button,select {cursor:pointer;border:1px solid #a8babb;background:white;border-radius:6px;padding:9px 11px;font:600 14px system-ui;color:var(--ink)}
+button:hover,select:hover {background:#e6efed}
+button:disabled {opacity:.45;cursor:default}
+#play {color:white;background:var(--teal);width:84px}
+input {flex:1;accent-color:var(--teal);cursor:ew-resize;min-width:60px}
+.buttons {gap:6px}
+section {display:grid;grid-template-columns:1.3fr 1fr;gap:26px}
+article,aside {min-width:0}
+.chart {width:100%;display:block;cursor:crosshair;overflow:visible;margin:7px 0 16px}
+svg text {font:12px system-ui;fill:var(--muted)}
+aside {padding:18px 20px;background:white;border:1px solid var(--border);border-radius:10px}
+table {border-collapse:separate;border-spacing:4px;width:100%;margin:14px -4px;font-size:16px}
+td,th {text-align:center;padding:9px 2px}
+th {font-size:13px}
+th:first-child {text-align:left;white-space:nowrap}
+td {border-radius:4px;font-weight:600;min-width:68px}
+td small {display:block;font-size:12px;color:inherit;font-weight:400}
+.dot {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+#quote {font-size:15px}
+#caption {min-height:3em;margin-bottom:0}
+footer {border-top:1px solid var(--border);padding:15px 0;margin-top:20px;flex-wrap:wrap}
+a {color:var(--teal)}
+@media(max-width:900px) {section {grid-template-columns:1fr} nav,header {flex-wrap:wrap} h1 {text-wrap:balance} input {order:3;flex-basis:100%} main {padding:20px 14px} aside {padding:14px 10px} .line {flex-wrap:wrap;gap:5px} td {min-width:0;font-size:14px} th {font-size:12px} .buttons {gap:4px} button {padding:8px} #play {width:64px} #quote {font-size:13px}}
+</style>
+<main>
+<header>
+<div><div class="kicker">DERIBIT &nbsp; / &nbsp; 10–11 OCT 2025</div>
+<h1>Bitcoin options in the sell-off</h1></div>
+<div><small>15-minute interval ending</small><br><time id="clock"></time></div>
+</header>
+<nav aria-label="Replay controls">
+<div class="buttons">
+<button id="play">Play</button>
+<button id="back" aria-label="Previous interval">◀</button>
+<button id="next" aria-label="Next interval">▶</button>
+</div>
+<input type="range" min="0" value="0" aria-label="Interval ending in UTC" id="seek">
+<div class="buttons"><button id="start">Start</button><button id="low">Index low</button><button id="end">End</button></div>
+</nav>
+<section>
+<article>
+<div class="line"><h2>BTC index · USD</h2><span id="quote"></span></div>
+<svg class="chart" id="spot" height="150" role="img" aria-label="Median BTC index and interval lows"></svg>
+<div class="line"><h2>Near the money</h2>
+<select id="metric" aria-label="Volatility measure">
+<option value="change_pp">IV change · points</option>
+<option value="iv">Trade IV · %</option>
+<option value="variance_pct2">Variance change · %²</option>
+</select></div>
+<svg class="chart" id="ivPlot" height="215" role="img" aria-label="Near-the-money volatility by expiry"></svg>
+<small>The dark line tracks the median index and the light line tracks interval lows. Gaps indicate insufficient trades. The grey area marks the 12:00–14:00 UTC baseline.</small>
+</article>
+<aside>
+<div class="line"><h2 id="label"></h2><small>By expiry</small></div>
+<table><thead><tr><th>Expiry</th><th>Puts</th><th>Near</th><th>Calls</th></tr></thead><tbody id="matrix"></tbody></table>
+<p id="caption"></p>
+<p>Each count is the number of eligible trades. Near includes calls and puts within 3% of the index. The outer columns cover out-of-the-money strikes 3–10% away.</p>
+<small>Five trades are required per interval. Changes also require ten baseline trades. A dash means no estimate.</small>
+</aside>
+</section>
+<footer><span>Source · Deribit BTC option transactions &nbsp; / &nbsp; All times UTC</span>
+<div class="buttons"><a href="replay.csv">Observations</a> · <a href="spreads.csv">Spreads</a> · <a href="summary.csv">Sensitivity</a></div></footer>
+</main>
+<script>
+const data = /*DATA*/[];
+const el = id => document.getElementById(id);
+const times = [...new Set(data.map(r=>r.end_utc))];
+const frames = times.map(t=>data.filter(r=>r.end_utc===t));
+const keys = [...new Set(data.map(r=>r.expiry))];
+const colors = ["#c1451d","#007c79","#5253a7","#ae7410"];
+const last = times.length-1;
+const trough = frames.reduce((a,f,i)=>f[0].index_low < frames[a][0].index_low ? i : a,0);
+const dollars = v=>"$"+Math.round(v).toLocaleString("en-US");
+const decimal = v=>Number(v.toFixed(6)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const signed = v=>(v>0?"+":"")+decimal(v);
+const nameOf = key=>key.slice(0,2)+" "+(key.includes("DEC")?"Dec":"Oct");
+let pos = trough, timer;
+el("seek").max=last;
+
+function plot(id, series, tickSize, format) {
+  const svg=el(id), w=svg.clientWidth, h=svg.clientHeight;
+  const numbers=series.flatMap(s=>s.values).filter(v=>v!==null);
+  const lo=Math.floor(Math.min(...numbers)/tickSize)*tickSize;
+  const hi=Math.ceil(Math.max(...numbers)/tickSize)*tickSize;
+  const x=i=>48+(w-68)*(i+1)/(last+1), y=v=>10+(h-38)*(hi-v)/(hi-lo);
+  const line=(x1,y1,x2,y2,c,width=1)=>`<line stroke-width="${width}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}"/>`;
+  let html=`<rect x="48" width="${x(7)-48}" height="${h-28}" fill="#e4e8e5"/>`;
+  for(let v=lo;v<=hi;v+=tickSize) {
+    html+=line(48,y(v),x(last),y(v),v===0?"#9aabab":"#d4dcdb");
+    html+=`<text x="39" y="${y(v)+4}" text-anchor="end">${format(v)}</text>`;
+  }
+  for(let i=w<500?11:7;i<=last;i+=w<500?20:16)
+    html+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${times[i].slice(-5)}</text>`;
+  html+=line(x(pos),2,x(pos),h-28,"#657a86");
+  for(const {values,color} of series) {
+    let previous=null;
+    for(let i=0;i<=pos;i++) {
+      const v=values[i];
+      if(v!==null) {
+        if(previous!==null) html+=line(x(i-1),y(previous),x(i),y(v),color,2);
+        html+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===pos?4.5:1.9}" fill="${color}"/>`;
+      }
+      previous=v;
+    }
+  }
+  svg.innerHTML=html;
+  svg.onclick=e=>seek(Math.round((e.clientX-svg.getBoundingClientRect().left-48)*(last+1)/(w-68)-1));
+}
+
+function draw() {
+  const metric=el("metric").value, frame=frames[pos], row=frame[0];
+  el("clock").textContent=times[pos].slice(8,10)+" Oct · "+times[pos].slice(-5)+" UTC";
+  el("seek").value=pos;
+  el("seek").setAttribute("aria-valuetext",el("clock").textContent);
+  el("back").disabled=pos===0;
+  el("next").disabled=pos===last;
+  el("quote").textContent=dollars(row.index_median)+" median  ·  "+dollars(row.index_low)+" low";
+  plot("spot",[{values:frames.map(f=>f[0].index_low),color:"#9caaaf"},
+               {values:frames.map(f=>f[0].index_median),color:"#163749"}],5000,v=>v/1000+"k");
+  const lines=keys.map((key,i)=>({color:colors[i],values:frames.map(f=>
+      f.find(r=>r.expiry===key && r.bucket==="atm")[metric])}));
+  plot("ivPlot",lines,metric==="variance_pct2"?50:metric==="iv"?30:25,v=>v);
+  el("label").textContent=el("metric").selectedOptions[0].text;
+  el("matrix").innerHTML=keys.map((key,i)=>{
+    const cells=frame.filter(r=>r.expiry===key).map(r=>{
+      const v=r[metric], scale=metric==="variance_pct2"?200:metric==="iv"?180:110;
+      const shade=v===null?"#f1f3f2":`rgba(${v<0?"40,112,174":"223,103,35"},${Math.min(.55,.05+Math.abs(v)/scale*.5)})`;
+      const label=v===null?"—":metric==="iv"?decimal(v):signed(v);
+      return `<td style="background:${shade}">${label}<small>n = ${r.n}</small></td>`;
+    }).join("");
+    return `<tr><th scope="row"><span class="dot" style="background:${colors[i]}"></span>${nameOf(key)}</th>${cells}</tr>`;
+  }).join("");
+  el("caption").textContent=metric==="iv"?"Median annualised implied volatility at traded prices.":
+    pos<8?"The reference window is still forming. Choose Trade IV to see current observations.":
+    metric==="variance_pct2"?"Change in squared annualised IV multiplied by remaining years at the interval close.":
+    "Change from each bucket’s baseline IV. Orange indicates a rise and blue a decline.";
+}
+
+function stop() {
+  clearInterval(timer);
+  timer=null;
+  el("play").textContent="Play";
+}
+function seek(i) {stop(); pos=Math.min(last,Math.max(0,i)); draw()}
+el("play").onclick=()=>{
+  if(timer) return stop();
+  if(pos===last) seek(0);
+  el("play").textContent="Pause";
+  timer=setInterval(()=>{pos++;draw();if(pos===last) stop()},550);
+};
+el("start").onclick=()=>seek(0);
+el("low").onclick=()=>seek(trough);
+el("end").onclick=()=>seek(last);
+el("back").onclick=()=>seek(pos-1);
+el("next").onclick=()=>seek(pos+1);
+el("seek").oninput=e=>seek(+e.target.value);
+el("metric").onchange=draw;
+window.addEventListener("resize",draw);
+draw();
+</script>
+</html>
