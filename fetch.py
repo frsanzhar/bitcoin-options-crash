@@ -15,6 +15,7 @@ URL = "https://history.deribit.com/api/v2/public/get_last_trades_by_currency_and
 START = int(datetime(2025, 10, 10, 12, tzinfo=timezone.utc).timestamp() * 1000)
 MINUTE = 60_000
 END = START + 18 * 60 * MINUTE
+EXPECTED = "1d2eb0b1cf0ba74b7c9d833a2dbdf847ada0d0c89c6c5c0c6c99c10ec2c83c4c"
 FIELDS = ("timestamp", "trade_id", "instrument_name", "index_price", "iv",
           "block_trade_id", "combo_id")
 
@@ -77,6 +78,8 @@ def download():
     if not count:
         raise ValueError("Empty archive response")
     print(f"{count:,} trades, uncompressed SHA-256 {digest(tmp)}")
+    if digest(tmp) != EXPECTED:
+        raise ValueError(f"Archive changed. Inspect {tmp} before replacing the sample.")
     tmp.replace(TAPE)
 
 
